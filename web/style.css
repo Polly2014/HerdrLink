@@ -1,0 +1,132 @@
+* { box-sizing:border-box }
+:root {
+  color-scheme:dark;
+  --ink:#f1ede4; --sub:#a5acaa; --rule:#303536; --warm:#ffc185; --green:#93cbbd;
+  --mono:Menlo,Consolas,monospace;
+}
+body {
+  margin:0; height:100dvh; display:flex; flex-direction:column;
+  background:#151819; color:var(--ink); font:15px/1.6 "Avenir Next","PingFang SC","Microsoft YaHei",sans-serif;
+}
+button { cursor:pointer; background:none; color:var(--sub); border:0; padding:10px 6px; font:inherit; font-size:13px }
+button:hover,button[aria-pressed=true] { color:var(--ink) }
+button:focus-visible,.sky label:focus-within { outline:2px solid var(--warm); outline-offset:2px }
+header,.tools,footer,nav { display:flex; align-items:center; gap:12px; flex:none }
+header { padding:0 26px; height:62px; background:#101314; border-bottom:1px solid var(--rule) }
+header b { font-size:20px; letter-spacing:-.7px }
+header i { font:italic 16px Georgia,serif; color:#bebbb2; border-left:1px solid #3d4142; padding-left:16px }
+small { font:12px/1.6 var(--mono); color:var(--sub) }
+header small,#focus,#latest { margin-left:auto }
+#warning { padding:8px 20px; background:#32281f; color:var(--warm); font-size:13px; overflow:auto; max-height:18vh; overflow-wrap:anywhere }
+main { flex:1; min-height:0; display:grid; grid-template-columns:clamp(345px,29vw,430px) minmax(0,1fr) }
+aside { overflow:auto; background:#111415; border-right:1px solid var(--rule); padding:0 18px 24px }
+.sky { position:relative; isolation:isolate; padding:22px 12px 6px; overflow:hidden }
+.sky::before,.sky img { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
+.sky img { object-fit:cover; object-position:78% 50%; opacity:0 }
+@media(prefers-reduced-motion:no-preference) { .sky img { transition:opacity 1.2s ease } }
+.sky img.current { opacity:1 }
+.sky::before {
+  content:""; z-index:0; pointer-events:none;
+  background:linear-gradient(90deg,#111415 1%,#111415e8 32%,#111415bd 49%,transparent 75%,transparent 92%,#111415),
+    linear-gradient(#111415,transparent 17%,transparent 68%,#111415);
+}
+.sky>*:not(img) { position:relative }
+.sky label { display:inline-flex; align-items:center; color:#c4c6c4; font-size:11px; height:32px; gap:6px }
+.sky select { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; font-size:16px }
+.sky small { letter-spacing:1px; font-size:10px }
+h1 { font-size:23px; font-weight:500; margin:6px 0 }
+#search { width:calc(100% - 24px); margin:6px 12px; padding:9px 12px; border:1px solid var(--rule); border-radius:8px; background:#191d1e; color:var(--ink); font:inherit; font-size:14px }
+#search:focus { outline:1px solid var(--warm) }
+#search::placeholder { color:var(--sub) }
+nav { gap:15px; border-bottom:1px solid var(--rule); margin:0 12px }
+nav button { padding:10px 0; border-bottom:2px solid transparent }
+nav button[aria-pressed=true] { border-color:var(--warm) }
+h2,#tasks p { font-size:13px; color:var(--sub); font-weight:500; margin:21px 12px 6px }
+.blocked { color:var(--warm) }
+.working { color:var(--green) }
+.task { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; width:100%; text-align:left; padding:13px 12px; border-radius:9px; color:var(--ink) }
+.task:hover { background:#202425 }
+.task[aria-current=true] { background:linear-gradient(105deg,#352e25,#222322); box-shadow:inset 2px 0 var(--warm) }
+.task b { font-size:16px; font-weight:550; overflow-wrap:anywhere }
+.task small { grid-column:1/-1; overflow-wrap:anywhere }
+.task .unreported { color:var(--warm); font-size:11px }
+article { display:flex; flex-direction:column; min-height:0; min-width:0 }
+.tools,footer { padding:8px 4%; border-bottom:1px solid var(--rule); min-height:60px }
+#route { overflow-wrap:anywhere; max-height:5em; overflow:auto; font:13px/1.65 var(--mono) }
+.tools button,footer button { flex:none }
+#reading { overflow:auto; flex:1; padding:22px 4%; overflow-anchor:none }
+#output { white-space:pre; width:max-content; min-width:100%; font:14px/1.65 var(--mono); margin:0 }
+#views:not([hidden]) { display:flex; align-items:center; gap:12px; padding:0 4%; border-bottom:1px solid var(--rule) }
+#views button { flex:none; border-bottom:2px solid transparent }
+#views button[aria-pressed=true] { color:var(--warm); border-color:var(--warm) }
+#views button:disabled { opacity:.55; cursor:default }
+#reason { font-size:11px; overflow-wrap:anywhere }
+#history { margin-left:auto }
+#activity {
+  width:min(400px,100%); max-width:100%; height:100dvh; max-height:100dvh; margin:0 0 0 auto;
+  color:var(--ink); background:#191e20; border:0; border-left:1px solid var(--rule); padding:24px;
+}
+#activity::backdrop { background:#05070992 }
+.activity-head,#steps li { display:flex; align-items:center; justify-content:space-between; gap:12px }
+#activityTitle { font:600 22px Georgia,"Songti SC",serif; margin:0; color:var(--ink) }
+#activityRoute { display:block; margin:12px 0; overflow-wrap:anywhere }
+#activity p,#steps span { font-size:13px; color:var(--sub) }
+#steps { padding:0; counter-reset:step }
+#steps li { border-top:1px solid var(--rule); padding:14px 0; counter-increment:step }
+#steps li::before { content:counter(step,decimal-leading-zero); color:var(--sub); font:12px var(--mono) }
+#steps code { flex:1; overflow-wrap:anywhere; font:14px var(--mono) }
+#steps .completed { color:var(--green) }
+#steps .error { color:var(--warm) }
+#chat { max-width:680px; margin:auto; overflow-wrap:anywhere }
+#earlier:not([hidden]) { display:block; margin:0 auto 20px; color:var(--green); padding:10px 18px }
+#chat .table-scroll { overflow-x:auto; margin:16px 0; border:1px solid var(--rule); border-radius:8px }
+#chat table { width:100%; border-collapse:collapse; font:15px/1.65 "Avenir Next","PingFang SC",sans-serif }
+#chat th,#chat td { padding:10px 14px; min-width:7em; text-align:left; vertical-align:top }
+#chat th { background:#222927; color:var(--green); font-weight:550 }
+#chat td { border-top:1px solid var(--rule) }
+#chat .align-right { text-align:right }
+#chat .align-center { text-align:center }
+#chat section { margin-bottom:28px }
+#chat section:last-child { margin-bottom:0 }
+#chat small { color:var(--green) }
+#chat .speaker { display:flex; align-items:center; gap:14px }
+#chat .speaker button { padding:5px 0; font-size:12px; margin-left:auto }
+#chat .assistant { font:18px/1.9 Georgia,"Songti SC",serif; color:#dfded5 }
+#chat h3 { font:600 1.22em/1.5 Georgia,"Songti SC",serif; margin:1em 0 .4em; color:var(--ink) }
+#chat .speaker + h3 { margin-top:.35em }
+#chat p,#chat blockquote { margin:.55em 0; white-space:pre-wrap }
+#chat blockquote { padding-left:14px; border-left:2px solid #627e76; color:#b9cec8; font-size:.94em }
+#chat ol,#chat ul { margin:.6em 0; padding-left:1.5em }
+#chat li::marker { color:var(--warm) }
+#chat :not(pre)>code { font: .85em var(--mono); color:var(--warm); background:#282724; border-radius:4px; padding:1px 4px }
+#chat .user { border-left:2px solid #64533f; padding-left:16px }
+#chat .user small { color:var(--warm) }
+#chat .user p { font:inherit; color:#c2c6c3 }
+#chat pre { background:#101314; padding:14px; overflow:auto; font:14px/1.65 var(--mono); border-radius:8px }
+.focus #chat .assistant { font-size:20px }
+#empty { text-align:center; margin:15vh auto; color:var(--sub); font:19px/1.8 Georgia,"Songti SC",serif }
+footer { border-top:1px solid var(--rule); border-bottom:0; padding-bottom:max(8px,env(safe-area-inset-bottom)) }
+#latest { color:var(--warm) }
+.focus main { grid-template-columns:1fr }
+.focus aside,#back { display:none }
+.focus #output { font-size:16px }
+@media(max-width:800px) {
+  #activity { width:100%; margin:auto 0 0; height:auto; max-height:80dvh; border:0; border-radius:20px 20px 0 0; padding:18px 20px max(20px,env(safe-area-inset-bottom)) }
+  #views:not([hidden]) { flex-wrap:wrap; gap:0 8px }
+  #reason:not(:empty) { order:1; width:100%; padding-bottom:6px }
+  header { padding:0 12px; gap:8px; height:52px }
+  header b { font-size:18px }
+  header i,article,.opened aside { display:none }
+  main,.focus main { display:block }
+  aside,article { height:100% }
+  aside { padding:0 11px 24px; border:0 }
+  .opened article { display:flex }
+  #back { display:block; font-size:27px; padding:0 8px }
+  #output { font-size:13px }
+  #search { font-size:16px }
+  #chat .assistant { font-size:16px }
+  .focus #chat .assistant { font-size:18px }
+  #chat .speaker button { padding:10px 0 }
+  #route { font-size:12px }
+  .tools { padding:6px 12px; gap:7px }
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101314">
+  <title>HerdrLink — Quiet Intelligence</title>
+  <link rel="icon" href="icons/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="marks/ridge-h.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <img src="marks/ridge-h.svg" width="36" height="36" alt="">
+    <b>HerdrLink</b><i>Quiet Intelligence</i>
+    <small>本机只读</small><button id="refresh">刷新</button>
+  </header>
+  <div id="warning" role="status" hidden></div>
+  <main>
+    <aside>
+      <div class="sky">
+        <img src="sky/dawn.webp" alt=""><img src="sky/day.webp" alt="">
+        <img src="sky/dusk.webp" alt=""><img src="sky/night.webp" alt="">
+        <small id="count">INBOX</small>
+        <h1>正在查找会话…</h1>
+        <label><span id="phase"></span> ⌄
+          <select aria-label="山景时段">
+            <option value="auto">跟随设备时间</option>
+            <option value="0">晨曦</option><option value="1">白昼</option>
+            <option value="2">黄昏</option><option value="3">深夜</option>
+          </select>
+        </label>
+      </div>
+      <input id="search" type="search" aria-label="筛选终端" placeholder="查找工作区、会话或 Agent" autocomplete="off">
+      <nav aria-label="按状态筛选">
+        <button data-filter="all" aria-pressed="true">全部</button>
+        <button data-filter="blocked" aria-pressed="false">等你回复</button>
+        <button data-filter="working" aria-pressed="false">进行中</button>
+      </nav>
+      <div id="tasks"></div>
+    </aside>
+    <article aria-label="会话详情">
+      <div class="tools">
+        <button id="back" aria-label="返回列表">‹</button>
+        <div id="route">终端预览</div>
+        <button id="focus" aria-pressed="false">专注</button>
+      </div>
+      <div id="views" hidden>
+        <button id="chatView" aria-controls="chat">对话</button>
+        <button id="terminalView" aria-controls="output">终端</button>
+        <small id="reason"></small>
+        <button id="history" aria-haspopup="dialog" hidden></button>
+      </div>
+      <div id="reading">
+        <div id="empty">选择一个终端，查看对话或最近 120 行输出。</div>
+        <button id="earlier" hidden>加载更早消息 ↑</button>
+        <div id="chat" hidden></div>
+        <pre id="output" hidden></pre>
+      </div>
+      <footer><small id="updated">尚未选择终端</small><button id="latest" hidden>回到最新 ↓</button></footer>
+    </article>
+  </main>
+  <dialog id="activity" aria-labelledby="activityTitle">
+    <div class="activity-head">
+      <h2 id="activityTitle">执行记录</h2>
+      <button id="closeHistory" autofocus>收起 ×</button>
+    </div>
+    <small id="activityRoute"></small>
+    <p>当前会话 · 最多 50 条，按调用顺序排列</p>
+    <ol id="steps"></ol>
+  </dialog>
+</body>
+</html>
