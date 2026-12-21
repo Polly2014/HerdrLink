@@ -15,7 +15,7 @@ import { pushService } from './control/push.js';
 import { readFile } from 'node:fs/promises';
 import { inbox } from './herdr.js';
 import { transcript } from './transcript.js';
-import { acceptsLocalRequest, acceptsPairedRequest } from './request.js';
+import { acceptsLocalRequest, acceptsPairedRequest, fixedTunnelHeaders, loopbackHost, matchesTunnelHost } from './request.js';
 
 const host = '127.0.0.1';
 const port = Number(process.env.HERDRLINK_PORT ?? 4317);
@@ -41,8 +41,40 @@ function revoke(id) {
   push?.disable(id);
   return removed;
 }
-function allowed(req) {
-  return options ? acceptsPairedRequest(req.headers, origin, remote, req.method, req.url) : acceptsLocalRequest(req.headers, origin);
+function requestHeaders(req, asset) {
+  if (!options?.tunnelName) return req.headers;
+  return fixedTunnelHeaders(req.headers, port, remote, req.method, req.url, Boolean(asset));
+}
+function allowed(req, headers = requestHeaders(req)) {
+  return options ? acceptsPairedRequest(headers, origin, remote, req.method, req.url) : acceptsLocalRequest(headers, origin);
+}
+
+function entryError(headers, tunnelHost) {
+  if (!remote) return 'PENDING';
+  if (!tunnelHost) {
+    const host = headers.host?.toLowerCase();
+    if (!host) return 'HOST-MISSING';
+    if (loopbackHost(host, port)) {
+      if (headers.origin === undefined) return 'HOST-LOCAL';
+      return headers.origin === 'null' ? 'ORIGIN-NULL' : 'ORIGIN';
+    }
+    return /^(localhost|127\.0\.0\.1):\d+$/.test(host) ? 'HOST-LOCAL-PORT' : 'HOST-OTHER';
+  }
+  if (headers.origin === 'null') return 'ORIGIN-NULL';
+  if (headers.origin !== undefined && headers.origin !== remote) return 'ORIGIN';
+  return 'FETCH-SITE';
+}
+
+function rejectEntry(res, headers, tunnelHost) {
+  const reason = entryError(headers, tunnelHost);
+  const retry = tunnelHost || (remote && options.tunnelName && loopbackHost(headers.host, port))
+    ? '<p>请确认这是主机显示的私有网址，再点下面的链接。</p><a href="/">重新打开首页</a>'
+    : '<p>请等主机显示私有入口后，在 Safari 打开主机显示的最新网址。</p>';
+  res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html>
+<html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HerdrLink · 403</title>
+<style>body{color-scheme:light dark;font:17px/1.6 system-ui;margin:10vh auto;padding:24px;max-width:32em}a{display:inline-block;padding:12px 0}</style>
+<h2>HerdrLink · 入口验证失败</h2><code>403 · ${reason}</code>${retry}</html>`);
 }
 
 async function body(req) {
@@ -90,13 +122,21 @@ const server = createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-  const { headers } = req;
-  if (!allowed(req)) {
+  const entry = options?.tunnel && req.method === 'GET' && (req.url === '/' || req.url.startsWith('/?'));
+  const asset = req.method === 'GET' && assets.get(entry ? '/' : req.url);
+  const headers = requestHeaders(req, asset);
+  const tunnelHost = matchesTunnelHost(headers.host, remote);
+  if (!allowed(req, headers)) {
+    if (entry) return rejectEntry(res, headers, tunnelHost);
+    if (req.url === '/api/inbox' && options?.tunnelName) {
+      return res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' })
+        .end(JSON.stringify({ error: `403 · ${entryError(headers, tunnelHost)}` }));
+    }
     return res.writeHead(403).end();
   }
   const token = headers['x-device'];
   const device = options && devices.lookup(token);
-  const canRemember = Boolean(store && remote && headers.host === new URL(remote).host);
+  const canRemember = Boolean(store && tunnelHost);
   if (options && req.method === 'POST' && ['/api/pair', '/api/restore', '/api/action', '/api/leave', '/api/push'].includes(req.url)) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     // allowed(req) already matched the origin to this specific host.
@@ -178,7 +218,6 @@ const server = createServer(async (req, res) => {
     }
     return;
   }
-  const asset = assets.get(req.url);
   if (!asset) return res.writeHead(404).end();
   try {
     const body = await readFile(new URL(asset[0], import.meta.url));

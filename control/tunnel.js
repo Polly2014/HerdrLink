@@ -36,7 +36,7 @@ export async function tunnel(port, name, ready) {
   let text = '';
   const read = chunk => {
     text = (text + chunk).slice(-8192);
-    const origin = text.match(new RegExp(`https://[a-z0-9-]+-${port}\\.[a-z0-9-]+\\.devtunnels\\.ms(?=[/\\s]|$)`, 'i'))?.[0];
+    const origin = text.match(new RegExp(`https://[a-z0-9-]+-${port}\\.[a-z0-9-]+\\.devtunnels\\.ms(?=[/\\s]|$)`, 'i'))?.[0].toLowerCase();
     if (origin && origin !== previous) {
       previous = origin;
       ready(origin);

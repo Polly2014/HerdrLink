@@ -30,10 +30,16 @@ class PrivateEntry(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         headers = {k: v for k, v in self.headers.items() if k.lower() in
-                   ('cookie', 'content-type', 'x-herdrlink', 'x-device', 'x-terminal', 'sec-fetch-site')}
-        headers['Host'] = HOST
-        if self.headers.get('Origin') == 'https://' + self.headers['Host']:
-            headers['Origin'] = 'https://' + HOST
+                   ('cookie', 'content-type', 'x-herdrlink', 'x-device', 'x-terminal',
+                    'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest')}
+        headers['Host'] = 'localhost' if self.server.rewrite else HOST
+        local = 'https://' + self.headers['Host']
+        if self.headers.get('Referer', '').startswith(local + '/'):
+            headers['Referer'] = 'https://' + HOST + self.headers['Referer'][len(local):]
+        if self.path == '/?return=fixture':
+            headers['Origin'] = 'null'
+        elif self.headers.get('Origin') == local:
+            headers['Origin'] = 'http://localhost' if self.server.rewrite else 'https://' + HOST
         conn = HTTPConnection('127.0.0.1', PORT, timeout=5)
         try:
             body = self.rfile.read(int(self.headers['Content-Length'])) if self.command == 'POST' else None
@@ -81,12 +87,19 @@ def service(home, control=True):
         os.close(slave)
 
 
-def verify(engine, home, origin):
+def verify(engine, home, proxy):
+    origin = f'https://127.0.0.1:{proxy.server_port}/'
+    proxy.rewrite = True
     with engine.launch() as browser:
         context = browser.new_context(ignore_https_errors=True, viewport={'width': 390, 'height': 844})
         with service(home) as (master, wait_for):
             page = context.new_page()
-            page.goto(origin)
+            response = page.goto(origin + '?return=fixture')
+            assert response.status == 403
+            expect(page.locator('code')).to_have_text('403 · ORIGIN-NULL')
+            expect(page.locator('body')).not_to_contain_text('fixture')
+            page.get_by_role('link', name='重新打开首页').click()
+            expect(page.locator('header b')).to_have_text('HerdrLink')
             expect(page.locator('#remember')).to_be_visible()
             expect(page.locator('#remember')).not_to_be_checked()
             os.write(master, b'agent\n')
@@ -112,12 +125,14 @@ def verify(engine, home, origin):
               return response.ok;
             }""")
             page.close()
+        proxy.rewrite = False
         with service(home, control=False):
             page = context.new_page()
-            page.goto(origin)
+            page.goto(origin + '?return=normal')
             expect(page.locator('#leave')).to_have_text('忘记设备')
             expect(page.locator('#create')).to_be_hidden()
             expect(page.locator('#alerts')).to_have_attribute('aria-pressed', 'true')
+        proxy.rewrite = True
         with service(home):
             page.reload()
             expect(page.locator('#create')).to_be_visible()
@@ -173,7 +188,7 @@ else: sys.exit(1)
         thread.start()
         try:
             for engine in [pw.chromium, pw.webkit]:
-                verify(engine, home, f'https://127.0.0.1:{server.server_port}/')
+                verify(engine, home, server)
         finally:
             server.shutdown()
             thread.join()

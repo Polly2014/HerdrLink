@@ -1,10 +1,10 @@
 # HerdrLink · Quiet Intelligence
 
-Herdr TUI 的本机优先工作台。需要 Node.js 20+、npm 和 `PATH` 中的 Herdr CLI（以 0.9.5 为基线）。默认本机只读；控制和手机连接需要主机显式开启。当前为 **1.0.0-rc.6 候选版**，不是已发布的 0.5.0。
+Herdr TUI 的本机优先工作台。需要 Node.js 20+、npm 和 `PATH` 中的 Herdr CLI（以 0.9.5 为基线）。默认本机只读；控制和手机连接需要主机显式开启。当前为 **1.0.0-rc.7 候选版**，不是已发布的 0.5.0。
 
 ## 从候选版启动
 
-源码目录先运行 `npm ci --ignore-scripts` 和 `npm run build`，再用 `node cli.js` 代替以下命令中的 `herdrlink`。也可以用 `npm install -g --ignore-scripts ./herdrlink-1.0.0-rc.6.tgz` 安装候选包。需要 npm 能获取适配本机平台的依赖，不要禁用 optional dependencies。为避免覆盖已安装的稳定版，优先从源码启动。若 4317 已占用，macOS 在命令前加 `HERDRLINK_PORT=4319`，PowerShell 先执行 `$env:HERDRLINK_PORT='4319'`。
+源码目录先运行 `npm ci --ignore-scripts` 和 `npm run build`，再用 `node cli.js` 代替以下命令中的 `herdrlink`。也可以用 `npm install -g --ignore-scripts ./herdrlink-1.0.0-rc.7.tgz` 安装候选包。需要 npm 能获取适配本机平台的依赖，不要禁用 optional dependencies。为避免覆盖已安装的稳定版，优先从源码启动。若 4317 已占用，macOS 在命令前加 `HERDRLINK_PORT=4319`，PowerShell 先执行 `$env:HERDRLINK_PORT='4319'`。
 
 ```sh
 herdrlink doctor
@@ -13,7 +13,7 @@ herdrlink serve default --control --terminal --tunnel
 
 在受信任的项目目录、独立的主机终端运行，**不要从准备共享的窗格中启动服务**。`default` 可换成指定的 Herdr Session。新建工作区使用启动目录。未指定 `--tunnel` 时仅使用本机回环地址。通过 `--tunnel` 使用已登录且获准的 Microsoft Dev Tunnels CLI，默认创建临时私有入口，过期参数为 1 小时。在 iPhone Safari 扫描二维码、完成身份登录、添加至主屏幕后，在实际使用的窗口配对。二维码仅含地址，不含配对码。主机必须保持唤醒。入口无效或隧道关闭时保留本机服务，不回退到匿名访问。
 
-如需固定地址，先使用 Dev Tunnels 官方工具准备仅所有者可用、只有一个 HTTP 端口且端口号与 HerdrLink 一致的专用持久隧道，再使用 `--tunnel NAME`。不附加到已有多端口隧道。Web 入口依赖 CLI 保留原始 Host 和 Origin。登录重定向不等于已经验证了登录后的浏览器权限。
+如需固定地址，先使用 Dev Tunnels 官方工具准备仅所有者可用、只有一个 HTTP 端口且端口号与 HerdrLink 一致的专用持久隧道，再使用 `--tunnel NAME`。不附加到已有多端口隧道。若固定入口的 Host 和 Origin 都被改为回环地址，脚本和收件箱请求须由当前私有入口的 Referer 和浏览器同源标记佐证；写入还要求页面来源、请求模式和专用请求头匹配。读取收件箱时若浏览器未发送 Origin，须有该入口的页面 Referer。WebSocket 不使用此兼容规则。入口校验不替代设备配对。
 
 ### 固定入口与记住设备（可选）
 
@@ -30,6 +30,8 @@ HERDRLINK_PORT=14337 HERDRLINK_PUSH_CONTACT=mailto:you@example.com \
 4. 手机点「忘记设备」，或主机用 `list` 查看设备和截止时间、`revoke 编号` 撤销。删除图标或清空浏览器数据不等于主机撤销。入口变化、系统清理 Cookie、超过 30 天或撤销后需要重新配对。Dev Tunnel 自己的登录仍可能过期；本功能不会跳过微软或 GitHub 登录。
 
 恢复凭据使用仅固定 HTTPS 站点可用的 `Secure`、`HttpOnly`、`SameSite=Strict` Cookie；主机保存摘要，不持久化短会话令牌。状态保存在用户目录 `~/.herdrlink/`（Windows 为 `%LOCALAPPDATA%\HerdrLink\trusted`），包含设备角色、有效期、来源和范围绑定；启用推送时还含 VAPID 私钥及已记住设备的订阅。文件依赖当前用户的系统访问权限保护，不要同步、提交、截图或共享。仅在个人设备和长期由自己控制的私有入口启用；取消或转让隧道前先撤销已记住的设备。
+
+**Safari 入口验证失败**：`403 · PENDING` 或 `HOST-*` 表示私有入口尚未就绪或转发地址不匹配，`HOST-LOCAL` 表示转发使用了本机地址。请核对主机显示的最新网址。若登录返回时看到 `ORIGIN-NULL`、`ORIGIN` 或 `FETCH-SITE`，确认是主机显示的地址后点「重新打开首页」。仍失败时只需报告错误代号，不要分享网址、二维码或配对码。
 
 ### iPhone 等待提醒（实验功能）
 
@@ -77,7 +79,7 @@ PowerShell 先设置 `$env:HERDRLINK_PUSH_CONTACT='mailto:you@example.com'`，�
 - 回复只走官方 Agent 接口，需要明确的线程与就绪状态。不会将文本作为 Shell 命令或自动重发。输入已提交不等于已收到回复。重复请求按服务进程内操作 ID 拒绝，网络超时先核对原会话。打断发送 Esc，按键是否被处理由 CLI 决定。
 - 审批仅识别受限的双选菜单（被阻塞、当前选中第一项、明确允许一次或拒绝），确认时再次对照屏幕；不是通用审批协议。识别不了的界面请回主机操作，或显式解锁已获授权的终端。不要仅凭 Agent 的自然语言描述批准操作。
 - 终端用 Herdr `agent attach`、原生 PTY 和 xterm.js，不强制抢占，不接入普通 Shell。HerdrLink 内同一目标单设备独占，不阻止主机本身输入。切换目标、失焦、断线、撤销或 2 分钟无输入即锁回；不自动重放输入。粘贴需确认，多行粘贴可能执行命令。
-- Windows 真机、Safari 主屏幕登录、持久隧道和各供应商实际模型交互需要独立验收。不要用候选版替换生产工作流。回退时先关闭候选服务，再运行之前的稳定安装器。
+- Windows 真机和各供应商实际模型交互需要独立验收。不要用候选版替换生产工作流。回退时先关闭候选服务，再运行之前的稳定安装器。
 
 ## 已发布版本的一行安装
 
@@ -163,7 +165,9 @@ codex --no-daemon
 
 ## 验收
 
-`python3 test/remember.py` 使用 OpenSSL、Playwright Chromium / WebKit、临时 HOME、回环 HTTPS 和模拟的 Dev Tunnel、Herdr 与推送订阅。验证冷启动、进程重启、只读降级、提醒恢复及双向撤销。不创建真实隧道，也不向真实设备发送通知。
+RC7 修复了部分固定隧道下 iPhone 扫码后黑屏或停在「正在查找会话」的问题。已在一台 iPhone 上验证固定入口登录、主屏幕配对、测试提醒和主机重启后免扫码恢复 Agent 权限及提醒设置。重启后不打开应用时的锁屏送达、通知点击定位和真机撤销仍需单独验证。
+
+`python3 test/remember.py` 使用 OpenSSL、Playwright Chromium / WebKit、临时 HOME、回环 HTTPS 和模拟的 Dev Tunnel、Herdr 与推送订阅。覆盖正常转发和 Host、Origin 同时改写为回环地址，验证冷启动、进程重启、只读降级、提醒恢复及双向撤销。不创建真实隧道，也不向真实设备发送通知。
 
 `python3 test/choice.py` 使用临时目录、合成 Claude 记录与 CLI 替身在 Chromium 和 WebKit 验证手机点选、取消和只读限制；不触发模型调用。
 

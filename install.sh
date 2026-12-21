@@ -2,8 +2,8 @@
 set -eu
 
 install_herdrlink() (
-  version=1.0.0-rc.6
-  digest=60ed754f38cc3d93144e4b07af6419dbb94c9248ef2fd29c7f823ca04ca5f8b1
+  version=1.0.0-rc.7
+  digest=8433ab466d6fd8812065c52f5503435580240cb7a88add2db13197ca8974ade7
   url="https://github.com/Polly2014/HerdrLink/releases/download/v$version/herdrlink-$version.tgz"
   for tool in node npm herdr curl; do
     command -v "$tool" >/dev/null || { echo "Missing $tool on PATH." >&2; exit 1; }
