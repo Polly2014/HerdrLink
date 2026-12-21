@@ -2,8 +2,8 @@
 set -eu
 
 install_herdrlink() (
-  version=0.5.0
-  digest=b91380940ea99f0994907dc73a79ccdb8e901e3a1be6e5df24af12f61bc719c1
+  version=1.0.0-rc.6
+  digest=60ed754f38cc3d93144e4b07af6419dbb94c9248ef2fd29c7f823ca04ca5f8b1
   url="https://github.com/Polly2014/HerdrLink/releases/download/v$version/herdrlink-$version.tgz"
   for tool in node npm herdr curl; do
     command -v "$tool" >/dev/null || { echo "Missing $tool on PATH." >&2; exit 1; }
@@ -23,7 +23,7 @@ install_herdrlink() (
     const actual = require("node:crypto").createHash("sha256").update(data).digest("hex");
     if (actual !== process.argv[2]) { console.error("SHA-256 mismatch."); process.exit(1); }
   ' "$package" "$digest"
-  npm install --global --offline --ignore-scripts --no-audit --no-fund "$package"
+  npm install --global --include=optional --ignore-scripts --no-audit --no-fund "$package"
   prefix=$(npm prefix -g)
   bin="$prefix/bin/herdrlink"
   actual=$("$bin" --version)

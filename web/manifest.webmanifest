@@ -1,6 +1,8 @@
 {
   "name": "HerdrLink",
   "short_name": "HerdrLink",
+  "id": "./",
+  "scope": "./",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#151819",

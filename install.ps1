@@ -1,7 +1,7 @@
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '0.5.0'
-    $digest = 'b91380940ea99f0994907dc73a79ccdb8e901e3a1be6e5df24af12f61bc719c1'
+    $version = '1.0.0-rc.6'
+    $digest = '60ed754f38cc3d93144e4b07af6419dbb94c9248ef2fd29c7f823ca04ca5f8b1'
     $url = "https://github.com/Polly2014/HerdrLink/releases/download/v$version/herdrlink-$version.tgz"
     $windowsHost = $env:OS -eq 'Windows_NT'
     $npm = if ($windowsHost) { 'npm.cmd' } else { 'npm' }
@@ -25,7 +25,7 @@
         if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne $digest) {
             throw 'SHA-256 mismatch.'
         }
-        & $npm install --global --offline --ignore-scripts --no-audit --no-fund $package
+        & $npm install --global --include=optional --ignore-scripts --no-audit --no-fund $package
         if ($LASTEXITCODE -ne 0) { throw 'npm installation failed.' }
         $prefix = & $npm prefix -g
         if ($LASTEXITCODE -ne 0) { throw 'Could not determine npm prefix.' }

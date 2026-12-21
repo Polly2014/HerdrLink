@@ -26,7 +26,11 @@ def verify(browser, origin):
              "A\\|B | **done** | `42`\n<img src=x> | ok | 3\n\n"
              "```text\nx | y\n---|---\n```")
 
+    offline = False
+
     def respond(route):
+        if offline:
+            return route.abort()
         key = route.request.headers.get("x-terminal")
         chat = {"reason": "Herdr 未上报会话标识"}
         if key == "a":
@@ -34,7 +38,7 @@ def verify(browser, origin):
             chat = {"messages": history + messages if expanded else messages, "earlier": not expanded,
                     "skipped": skipped if expanded else skipped + len(history),
                     "activity": [{"name": "Read", "status": "completed"}]}
-        elif key == "b":
+        elif key in ("b", "x" * 43):
             chat = {"messages": [{"role": "assistant", "text": "Other pane\n\n" + table}]}
         route.fulfill(json=dict(panes=panes, sessions=2, errors=[], output="─" * 240, chat=chat))
 
@@ -42,11 +46,32 @@ def verify(browser, origin):
     page.goto(origin, wait_until="networkidle")
     expect(page.locator(".task")).to_have_count(3)
     expect(page.locator(".unreported")).to_have_count(1)
+    page.keyboard.press('Control+k')
+    switcher = page.get_by_role('combobox', name='搜索会话')
+    switcher.fill('beta')
+    expect(page.locator('#mobile [role=option]')).to_have_count(2)
+    switcher.press('Enter')
+    expect(page.locator('#route')).to_contain_text('beta')
+    page.click('[aria-label="归档 alpha / w1:p1"]')
+    page.reload(wait_until='networkidle')
+    expect(page.locator('.task')).to_have_count(2)
+    expect(page.locator('[data-key="b"]')).to_be_visible()
+    page.click('#archive summary')
+    page.click('#archived button')
+    expect(page.locator('[data-key="a"]')).to_be_visible()
+    page.click("#find")
     page.fill("#search", "ALPHA")
     expect(page.locator(".task")).to_have_count(1)
     page.click(".task")
     page.fill("#search", "")
     expect(page.locator("#chat blockquote")).to_have_count(30)
+    expect(page.locator("#decision")).to_be_visible()
+    page.click("#showSteps")
+    expect(page.locator("#steps li")).to_have_count(1)
+    page.click("#closeHistory")
+    page.click("#review")
+    expect(page.locator("#output")).to_be_visible()
+    page.click("#chatView")
     reading = page.locator("#reading")
     first = page.locator("#chat section").first.element_handle()
     reading.evaluate("e => e.scrollTop = 150")
@@ -93,6 +118,7 @@ def verify(browser, origin):
     page.click("#latest")
     assert reading.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 1")
     page.set_viewport_size({"width": 320, "height": 700})
+    page.click('#focus')
     page.click("#history")
     expect(page.locator("#steps li")).to_have_count(1)
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
@@ -100,11 +126,60 @@ def verify(browser, origin):
     expect(page.locator("#activity")).to_be_hidden()
     expect(page.locator("#chat")).to_be_empty()
     expect(page.locator("#output")).to_be_empty()
-    page.click("#back")
+    expect(page.locator('aside')).to_be_visible()
+    expect(page.locator('#focus')).to_have_attribute('aria-pressed', 'false')
     page.click('[data-key="c"]')
     expect(page.locator("#output")).to_be_visible()
     expect(page.locator("#chatView")).to_be_disabled()
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    offline = True
+    page.click('#refresh')
+    expect(page.locator('#warning')).to_be_visible()
+    expect(page.locator('#output')).to_be_empty()
+    offline = False
+    page.click('#refresh')
+    expect(page.locator('[data-key="c"]')).to_be_visible()
+    expect(page.locator('.task[aria-current=true]')).to_have_count(0)
+    expect(page.locator('#alerts')).to_be_hidden()
+    key = 'x' * 43
+    panes[0].update(key=key, status='blocked', reported=True)
+    with page.context.expect_event('serviceworker', timeout=7000) as worker_info:
+        page.evaluate("navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => true)")
+    worker = worker_info.value
+    notice = worker.evaluate("""async key => {
+      let shown, finished;
+      self.registration.showNotification = async (title, options) => { shown = { title, ...options }; };
+      self.dispatchEvent(Object.assign(new Event('push'), {
+        data: {json: () => ({key, text: 'private-message', workspace: 'private-workspace'})},
+        waitUntil: promise => { finished = promise; }
+      }));
+      await finished;
+      return shown;
+    }""", key)
+    assert notice['data'] == {'key': key} and 'private' not in str(notice)
+    worker.evaluate("""async data => {
+      let finished;
+      // Synthetic clicks do not carry browser user activation.
+      WindowClient.prototype.focus = async function () { return this; };
+      self.dispatchEvent(Object.assign(new Event('notificationclick'), {
+        notification: {data, close() {}}, waitUntil: promise => { finished = promise; }
+      }));
+      await finished;
+    }""", notice['data'])
+    expect(page.locator('#route')).to_contain_text('beta')
+    expect(page.locator('#decision')).to_be_visible()
+    expect(page.locator('#chat')).to_contain_text('Other pane')
+    assert not page.evaluate("location.hash")
+    page.goto('about:blank')
+    page.goto(origin + '/#attention=' + key)
+    expect(page.locator('#chat')).to_contain_text('Other pane')
+    assert not page.evaluate("location.hash")
+    page.click('#back')
+    panes[0].update(key='y' * 43)
+    page.goto(origin + '/#attention=' + key)
+    expect(page.locator('#notice')).to_contain_text('会话已变更')
+    expect(page.locator('.task[aria-current=true]')).to_have_count(0)
+    expect(page.locator('#output')).to_be_empty()
     page.close()
 
 

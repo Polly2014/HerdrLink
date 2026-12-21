@@ -1,16 +1,33 @@
 {
   "name": "herdrlink",
-  "version": "0.5.0",
+  "version": "1.0.0-rc.6",
   "private": true,
   "type": "module",
+  "dependencies": {
+    "@lydell/node-pty": "1.2.0-beta.19",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "qrcode": "1.5.4",
+    "web-push": "4.0.0",
+    "ws": "8.23.4"
+  },
   "bin": { "herdrlink": "cli.js" },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "lucide-react": "0.469.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
   "files": [
     "cli.js", "doctor.js", "server.js", "herdr.js", "request.js", "transcript.js",
-    "web/", "prototypes/icons/", "prototypes/marks/ridge-h.svg", "prototypes/sky/",
+    "control/", "web/", "web/mobile.js", "vendor/herdr-mobile/LICENSE", "prototypes/icons/", "prototypes/marks/ridge-h.svg", "prototypes/sky/",
     "Start-HerdrLink.cmd"
   ],
   "engines": { "node": ">=20" },
   "scripts": {
+    "build": "esbuild mobile.jsx --bundle --jsx=automatic --format=esm --minify --outfile=web/mobile.js",
+    "prepack": "npm run build",
+    "prestart": "npm run build",
     "start": "node server.js",
     "doctor": "node doctor.js",
     "test": "node --test"
