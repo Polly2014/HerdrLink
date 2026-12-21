@@ -10,15 +10,24 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="term.css">
+  <link rel="modulepreload" href="controls.js">
+  <link rel="modulepreload" href="mobile.js">
   <script type="module" src="app.js"></script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
   <header>
     <img src="marks/ridge-h.svg" width="36" height="36" alt="">
     <b>HerdrLink</b><i>Quiet Intelligence</i>
-    <small>本机只读</small><button id="refresh">刷新</button>
+    <small id="host">本机只读</small><button id="leave" hidden>解绑</button>
+    <button id="alerts" hidden aria-label="等待提醒" aria-pressed="false" title="等待提醒">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7M10 20a2.4 2.4 0 0 0 4 0"/></svg>
+    </button>
+    <button id="refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button>
   </header>
   <div id="warning" role="status" hidden></div>
+  <div id="notice" role="status" hidden></div>
   <main>
     <aside>
       <div class="sky">
@@ -34,31 +43,66 @@
           </select>
         </label>
       </div>
-      <input id="search" type="search" aria-label="筛选终端" placeholder="查找工作区、会话或 Agent" autocomplete="off">
       <nav aria-label="按状态筛选">
         <button data-filter="all" aria-pressed="true">全部</button>
         <button data-filter="blocked" aria-pressed="false">等你回复</button>
         <button data-filter="working" aria-pressed="false">进行中</button>
+        <button id="find" aria-expanded="false" aria-controls="search" aria-label="搜索" title="搜索"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></button>
+        <button id="create" title="新建或恢复 Agent" aria-label="新建或恢复 Agent" hidden><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
       </nav>
+      <input id="search" type="search" aria-label="筛选终端" placeholder="查找工作区、会话或 Agent" autocomplete="off" hidden>
+      <div id="listTools" hidden>
+        <button id="switcher" title="快速切换 · ⌘/Ctrl K">快速切换</button>
+        <button id="recent" aria-pressed="false">最近活动 ↓</button>
+      </div>
       <div id="tasks"></div>
+      <details id="archive" hidden>
+        <summary></summary>
+        <div id="archived"></div>
+      </details>
     </aside>
     <article aria-label="会话详情">
       <div class="tools">
         <button id="back" aria-label="返回列表">‹</button>
         <div id="route">终端预览</div>
-        <button id="focus" aria-pressed="false">专注</button>
+        <button id="focus" title="专注阅读" aria-label="专注阅读" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M8 10h8m-8 4h6"/></svg><span>专注</span></button>
+        <div id="views" hidden>
+          <button id="chatView" aria-controls="chat">对话</button>
+          <button id="terminalView" aria-controls="output">终端</button>
+          <button id="history" aria-haspopup="dialog" aria-label="执行记录" title="执行记录" hidden><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span></span></button>
+        </div>
       </div>
-      <div id="views" hidden>
-        <button id="chatView" aria-controls="chat">对话</button>
-        <button id="terminalView" aria-controls="output">终端</button>
-        <small id="reason"></small>
-        <button id="history" aria-haspopup="dialog" hidden></button>
-      </div>
+      <small id="reason"></small>
       <div id="reading">
         <div id="empty">选择一个终端，查看对话或最近 120 行输出。</div>
         <button id="earlier" hidden>加载更早消息 ↑</button>
         <div id="chat" hidden></div>
+        <div id="contextActions" hidden>
+          <button id="showSteps" hidden></button>
+          <div id="decision" hidden>
+            <strong>待确认</strong>
+            <p id="decisionText"></p>
+            <div id="answers"></div>
+            <button id="review">查看终端提示 →</button>
+          </div>
+        </div>
         <pre id="output" hidden></pre>
+      </div>
+      <div id="composer" hidden>
+        <div id="choices" hidden>
+          <strong>请先核对终端中的操作和选项</strong>
+          <button id="approve">确认第 1 项</button><button id="deny">拒绝 · 第 2 项</button>
+        </div>
+        <form id="reply">
+          <textarea id="draft" rows="1" maxlength="16000" placeholder="写下下一步…" aria-label="回复" aria-describedby="keyboardHint"></textarea>
+          <button id="send" title="发送" aria-label="发送"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+        </form>
+        <div class="operations">
+          <small id="destination"></small><small id="keyboardHint"></small>
+          <button id="interrupt">打断</button>
+          <button id="closePane">关闭窗格</button>
+          <button id="unlock">接管终端</button>
+        </div>
       </div>
       <footer><small id="updated">尚未选择终端</small><button id="latest" hidden>回到最新 ↓</button></footer>
     </article>
@@ -71,6 +115,51 @@
     <small id="activityRoute"></small>
     <p>当前会话 · 最多 50 条，按调用顺序排列</p>
     <ol id="steps"></ol>
+  </dialog>
+  <dialog id="alertSettings" aria-labelledby="alertTitle">
+    <div class="activity-head"><h2 id="alertTitle">等待提醒</h2><button id="closeAlerts">关闭 ×</button></div>
+    <p>仅在 Agent 转为等待输入时提醒。锁屏不显示对话、项目或主机名称。</p>
+    <p id="alertState" role="status"></p>
+    <div><button id="toggleAlerts">开启提醒</button><button id="testAlert" hidden>发送测试提醒</button></div>
+    <small id="alertLifetime">消息由浏览器推送服务转发，退出配对后停止。</small>
+  </dialog>
+  <dialog id="pair" aria-label="设备配对">
+    <h2>连接 HerdrLink</h2>
+    <p>请输入主机显示的 8 位一次性配对码。</p>
+    <form><input inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" aria-label="配对码" required>
+      <button>配对</button>
+      <label id="rememberRow" hidden><input type="checkbox" id="remember">记住此设备 30 天
+        <small>仅限个人设备。只读或 Agent 权限及提醒可自动恢复，终端权限除外。</small>
+      </label>
+    </form>
+    <small role="alert"></small>
+  </dialog>
+  <dialog id="mobile" aria-label="会话工具"></dialog>
+  <dialog id="launch" aria-label="新建或恢复">
+    <h2>新建或恢复</h2>
+    <form>
+      <div class="launchModes" role="group" aria-label="会话操作">
+        <button type="button" data-mode="existing">添加 Agent</button>
+        <button type="button" data-mode="new">新建会话</button>
+        <button type="button" data-mode="resume">恢复线程</button>
+      </div>
+      <label id="sessionLabel">已有 Herdr 会话<select id="session"></select></label>
+      <label id="resumeLabel" hidden>本次服务关闭的线程<select id="resumeThread"></select></label>
+      <label id="newLabel" hidden>新会话名称<input id="newName" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,39}"></label>
+      <label id="kindLabel">Agent<select id="kind"><option value="claude">Claude Code</option><option value="copilot">Copilot CLI</option><option value="codex">Codex</option></select></label>
+      <label id="projectLabel">主机项目目录<select id="project"></select></label>
+      <label id="placementLabel">打开位置<select id="placement"></select></label>
+      <label id="titleLabel">工作区或 Tab 名称<input id="launchTitle" maxlength="80" placeholder="可选，默认用 Agent 名称"></label>
+      <p id="launchHint"></p>
+      <button type="button" id="cancel">取消</button><button id="launchSubmit">确认启动</button>
+    </form>
+  </dialog>
+  <dialog id="raw" aria-label="原始终端">
+    <div class="operations"><span id="target"></span><button id="lock">退出并锁定</button></div>
+    <div id="screen"></div>
+    <div class="operations" id="keys">
+      <button>Esc</button><button>Tab</button><button>↑</button><button>↓</button><button>←</button><button>→</button><button>Enter</button>
+    </div>
   </dialog>
 </body>
 </html>

@@ -3,6 +3,8 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const maxBytes = 2 * 1024 * 1024;
+// Never serialize raw tool arguments or call IDs into the inbox.
+export const pendingQuestion = Symbol('pending Claude question');
 const validId = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 const providers = new Map([
   ['codex', 'codex'], ['openai-codex', 'codex'],
@@ -98,6 +100,14 @@ function collectActivity(calls, agent, entry) {
     for (const part of entry.message.content) {
       if (entry.type === 'assistant' && part?.type === 'tool_use') {
         start(part.id, part.name, 'requested');
+        const questions = part.input?.questions;
+        if (part.name === 'AskUserQuestion' && calls.has(part.id) &&
+            Array.isArray(questions) && questions.length === 1) {
+          const question = questions[0];
+          calls.get(part.id)[pendingQuestion] = {
+            id: part.id, question: question?.question, multiSelect: question?.multiSelect, options: question?.options
+          };
+        }
       } else if (entry.type === 'user' && part?.type === 'tool_result') {
         finish(part.tool_use_id, part.is_error === true ? 'error' : 'completed');
       }
@@ -155,6 +165,10 @@ async function readMessages(path, agent, id, limit) {
       if (typeof message?.text !== 'string' || !message.text.trim()) continue;
       if (agent === 'codex' && message.role === 'user' &&
           /^\s*(?:<environment_context>|<turn_aborted>|<permissions instructions>|# AGENTS\.md instructions for )/.test(message.text)) continue;
+      if (typeof entry.timestamp === 'string') {
+        const time = Date.parse(entry.timestamp);
+        if (Number.isFinite(time)) message.time = time;
+      }
       messages.push(message);
     }
     const result = messages.length
@@ -162,7 +176,11 @@ async function readMessages(path, agent, id, limit) {
       : { reason: '最近记录中暂无可展示的对话' };
     if (messages.length > limit && limit < 400) result.earlier = true;
     if (messages.length > limit) result.skipped = messages.length - limit;
-    if (calls.size) result.activity = Array.from(calls.values()).slice(-50);
+    if (calls.size) {
+      result.activity = Array.from(calls.values()).slice(-50);
+      const last = result.activity.at(-1);
+      if (last.status === 'requested' && last[pendingQuestion]) result[pendingQuestion] = last[pendingQuestion];
+    }
     return result;
   } finally {
     await file.close();

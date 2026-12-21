@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { transcript } from '../transcript.js';
+import { pendingQuestion, transcript } from '../transcript.js';
 
 async function fixture(t, agent) {
   const root = await mkdtemp(join(tmpdir(), 'herdrlink-test-'));
@@ -114,6 +114,25 @@ test('Claude: parallel tools match by ID even when results arrive in reverse ord
     messages: [{ role: 'assistant', text: 'Checking' }], limited: false,
     activity: [{ name: 'Read', status: 'completed' }, { name: 'Edit', status: 'error' }]
   });
+
+});
+
+test('Claude question identity stays server-side and expires with its tool result', async t => {
+  const { read, write } = await fixture(t, 'claude');
+  const path = 'projects/project/abc.jsonl';
+  const ask = { type: 'assistant', message: { role: 'assistant', content: [{
+    type: 'tool_use', id: 'private-call', name: 'AskUserQuestion',
+    input: { questions: [{ question: 'private-question', multiSelect: false,
+      options: [{ label: 'A' }, { label: 'B' }] }] }
+  }] } };
+  await write(path, [ask]);
+  const chat = await read();
+  assert.equal(chat[pendingQuestion].id, 'private-call');
+  assert.ok(!JSON.stringify(chat).includes('private'));
+  await write(path, [ask, { type: 'user', message: { role: 'user', content: [
+    { type: 'tool_result', tool_use_id: 'private-call' }
+  ] } }]);
+  assert.equal((await read())[pendingQuestion], undefined);
 });
 
 test('Copilot: tool-only records deduplicate starts and never expose arguments or results', async t => {
