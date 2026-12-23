@@ -23,6 +23,7 @@ HerdrLink is a mobile-first PWA for the **Herdr TUI**, not the separate Herdr Ap
 - Keep existing pairing expiry, revocation and terminal relocking semantics. No production sessions, paid model calls, external publishing or deployment without explicit direction.
 - Remembering requires both `--remember --tunnel NAME` and device consent. Trust expires after 30 days without sliding; session tokens stay ephemeral (8 hours maximum). Never persist a terminal grant or raw device bearer. Keep the trusted state and push keys outside the repository.
 - Keep loopback Host/Origin rewrite handling scoped to a live named tunnel. Require corroborating same-origin browser metadata and the current HTTPS Referer for rewritten origins. Never infer a trusted origin from localhost alone or apply the rewrite to WebSocket origins.
+- Keep HTTP pairing, Agent actions, push and recovery independent of the optional WebSocket and PTY packages. Refuse an explicit `--terminal` before listening if either is unavailable. Test both full and core installs as described in `README.md`.
 
 ## Development
 

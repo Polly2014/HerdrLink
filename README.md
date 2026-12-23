@@ -1,15 +1,23 @@
 # HerdrLink · Quiet Intelligence
 
-Herdr TUI 的本机优先工作台。需要 Node.js 20+、npm 和 `PATH` 中的 Herdr CLI（以 0.9.5 为基线）。默认本机只读；控制和手机连接需要主机显式开启。当前为 **1.0.0-rc.7 候选版**，不是已发布的 0.5.0。
+Herdr TUI 的本机优先工作台。需要 Node.js 20+、npm 和 `PATH` 中的 Herdr CLI（以 0.9.5 为基线）。默认本机只读；控制和手机连接需要主机显式开启。当前为 **1.0.0-rc.8 候选版**，稳定版仍为 0.5.0。
 
 ## 从候选版启动
 
-源码目录先运行 `npm ci --ignore-scripts` 和 `npm run build`，再用 `node cli.js` 代替以下命令中的 `herdrlink`。也可以用 `npm install -g --ignore-scripts ./herdrlink-1.0.0-rc.7.tgz` 安装候选包。需要 npm 能获取适配本机平台的依赖，不要禁用 optional dependencies。为避免覆盖已安装的稳定版，优先从源码启动。若 4317 已占用，macOS 在命令前加 `HERDRLINK_PORT=4319`，PowerShell 先执行 `$env:HERDRLINK_PORT='4319'`。
+源码目录先运行 `npm ci --ignore-scripts` 和 `npm run build`，再用 `node cli.js` 代替以下命令中的 `herdrlink`。也可以用 `npm install -g --ignore-scripts ./herdrlink-1.0.0-rc.8.tgz` 安装候选包。为避免覆盖已安装的稳定版，优先从源码启动。若 4317 已占用，macOS 在命令前加 `HERDRLINK_PORT=4319`，PowerShell 先执行 `$env:HERDRLINK_PORT='4319'`。
 
 ```sh
 herdrlink doctor
-herdrlink serve default --control --terminal --tunnel
+herdrlink serve default --control --tunnel
 ```
+
+### RC8：按需使用增强依赖
+
+`ws` 和 `@lydell/node-pty` 是可选依赖。默认安装会尝试获取它们；只需要手机收件箱时，也可以用 `npm install -g --omit=optional --ignore-scripts ./herdrlink-1.0.0-rc.8.tgz`。仍需要 npm 能获取其余运行依赖，这不是离线安装包。
+
+- 未安装指定版本的 `ws` 时，主机提示使用 HTTP 轮询，页面不再尝试连接 WebSocket。前台收件箱约每 3 秒刷新，查看会话时约每 1.5 秒刷新。Agent 回复、单选、提醒与记住设备不依赖 WebSocket。
+- 有 `ws` 但没有 PTY 时，仍可实时刷新。只有原始终端接管（`--control --terminal`）需要两者及对应平台的 PTY 组件。显式请求接管而缺少依赖时，服务会在监听、签发配对码和开启隧道之前退出。
+- 用 `herdrlink doctor` 检查可用能力。需要接管终端时，待获准的软件源提供相应版本后，用 `--include=optional` 重新安装并重启，不必更换源或降低版本。
 
 在受信任的项目目录、独立的主机终端运行，**不要从准备共享的窗格中启动服务**。`default` 可换成指定的 Herdr Session。新建工作区使用启动目录。未指定 `--tunnel` 时仅使用本机回环地址。通过 `--tunnel` 使用已登录且获准的 Microsoft Dev Tunnels CLI，默认创建临时私有入口，过期参数为 1 小时。在 iPhone Safari 扫描二维码、完成身份登录、添加至主屏幕后，在实际使用的窗口配对。二维码仅含地址，不含配对码。主机必须保持唤醒。入口无效或隧道关闭时保留本机服务，不回退到匿名访问。
 
@@ -174,3 +182,5 @@ RC7 修复了部分固定隧道下 iPhone 扫码后黑屏或停在「正在查�
 `npm test` 运行 Node 自带测试。可选浏览器回归测试 `python3 test/reader.py` 需要 Python Playwright 和 Chromium，使用独立的 14317 端口和模拟响应，不调用真实 Agent。
 
 macOS 上运行 `python3 test/paired.py` 和 `python3 test/paired.py webkit` 需要 `cc`、Herdr、Python Playwright 和相应浏览器。使用临时 HOME、14329 端口和回显程序检查设备配对、拒绝只读写入、创建、回复、终端接管、关闭、恢复请求与撤销，不验证供应商实际回复或审批。
+
+在单独的干净副本中先构建前端，再用 `npm ci --omit=optional --ignore-scripts` 安装无增强依赖的环境。依次运行 `python3 test/paired.py chromium --core`、`python3 test/paired.py webkit --core` 和 `python3 test/remember.py`，验证轮询、终端启动拒绝、设备恢复和撤销。

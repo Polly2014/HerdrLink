@@ -9,7 +9,7 @@ import { realpathSync } from 'node:fs';
 import { access, failure } from './control/access.js';
 import { trustStore, trustSeconds } from './control/trust.js';
 import { actions, approval, agentKind, singleChoice } from './control/actions.js';
-import { transport } from './control/transport.js';
+import { transport, transportSupport } from './control/transport.js';
 import { tunnel } from './control/tunnel.js';
 import { pushService } from './control/push.js';
 import { readFile } from 'node:fs/promises';
@@ -36,7 +36,7 @@ function setTrustCookie(res, key) {
 }
 
 function revoke(id) {
-  disconnect(id);
+  disconnect?.(id);
   const removed = devices.revoke(id);
   push?.disable(id);
   return removed;
@@ -201,7 +201,8 @@ const server = createServer(async (req, res) => {
       if (options) {
         if (!devices.lookup(token)) return res.writeHead(401).end(JSON.stringify({ pair: true, remember: canRemember }));
         const pane = result.panes.find(p => p.key === headers['x-terminal']);
-        result.host = { name: hostname(), role: device.role, id: device.id, remembered: device.remembered, sessions: [...scope] };
+        result.host = { name: hostname(), role: device.role, id: device.id, remembered: device.remembered,
+          sessions: [...scope], watch: Boolean(disconnect) };
         if (push) result.host.push = { publicKey: push.publicKey, enabled: push.enabled(device) };
         if (device.role !== 'read') {
           for (const item of result.panes) item.interactive = ['claude', 'copilot', 'codex'].includes(agentKind(item));
@@ -234,6 +235,15 @@ const server = createServer(async (req, res) => {
 
 export function start(openBrowser, settings) {
   options = settings;
+  const support = options && transportSupport(options.terminal);
+  if (support?.issue) {
+    if (options.terminal) {
+      console.error(`无法启用 --terminal：${support.issue}。请安装可选依赖或去掉 --terminal。`);
+      process.exitCode = 1;
+      return;
+    }
+    console.warn(`${support.issue}，使用 HTTP 轮询刷新；终端接管不可用。`);
+  }
   const projects = process.env.HERDRLINK_PROJECTS ? process.env.HERDRLINK_PROJECTS.split(delimiter).filter(Boolean) : [];
   if (options?.remember) {
     if (!options.tunnel || !options.tunnelName) throw new Error('记住设备需要固定私有入口');
@@ -263,7 +273,7 @@ export function start(openBrowser, settings) {
         poll();
       }
       control = actions(scope, undefined, undefined, options.control ? projects : []);
-      disconnect = transport(server, allowed, devices, scope, control.locks);
+      if (support.ws) disconnect = transport(server, allowed, devices, scope, control.locks, support);
       const roles = ['read'];
       if (options.control) roles.push('agent');
       if (options.terminal) roles.push('terminal');

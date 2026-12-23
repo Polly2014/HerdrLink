@@ -14,7 +14,7 @@ import time
 from playwright.sync_api import expect, sync_playwright
 
 
-def verify(engine):
+def verify(engine, core):
     cli = Path(__file__).resolve().parents[1] / 'cli.js'
     with ExitStack() as stack:
         home = Path(stack.enter_context(TemporaryDirectory(dir='/tmp')))
@@ -59,8 +59,14 @@ def verify(engine):
         master, slave = pty.openpty()
         stack.callback(os.close, master)
         stack.callback(os.close, slave)
-        launch(['node', str(cli), 'serve', 'lab', '--control', '--terminal', '--push'],
-               stdin=slave, stdout=slave, stderr=slave)
+        args = ['node', str(cli), 'serve', 'lab', '--control', '--push']
+        if core:
+            refused = subprocess.run([*args, '--terminal'], cwd=home, env=env, stdin=slave,
+                                     capture_output=True, timeout=6)
+            assert refused.returncode == 1 and b'--terminal' in refused.stderr and not refused.stdout
+        else:
+            args.append('--terminal')
+        launch(args, stdin=slave, stdout=slave, stderr=slave)
 
         def pin():
             output = b''
@@ -76,8 +82,11 @@ def verify(engine):
         browser = getattr(pw, engine).launch(headless=True)
         stack.callback(browser.close)
 
+        sockets = []
+
         def pair(code, width):
             page = browser.new_page(viewport={'width': width, 'height': 820})
+            page.on('websocket', lambda ws: sockets.append(ws.url))
             if width == 390:
                 def strip_port(route):
                     if route.request.is_navigation_request():
@@ -136,7 +145,7 @@ def verify(engine):
             method:'POST', headers:{'Content-Type':'application/json','X-HerdrLink':'write',
             'X-Device':sessionStorage.getItem('hl-device')},body:'{}'})).status""")
         assert denied == 403
-        os.write(master, b'terminal\n')
+        os.write(master, b'agent\n' if core else b'terminal\n')
         page = pair(pin(), 1280)
         page.click('#create')
         page.click('[data-mode="resume"]')
@@ -169,20 +178,25 @@ def verify(engine):
         expect(page.locator('#send')).to_be_enabled()
         page.press('#draft', 'Enter')
         expect(page.locator('#output')).to_contain_text('DEMO_REPLY hello', timeout=9000)
-        page.click('#unlock')
-        page.locator('#raw .xterm').wait_for()
-        page.wait_for_timeout(800)
-        page.keyboard.type('echoXY', delay=100)
-        page.keyboard.press('Enter')
-        for _ in range(30):
-            if 'DEMO_REPLY echoXY' in herdr('pane', 'read', pane['pane_id']).decode():
-                break
-            time.sleep(.2)
+        if core:
+            expect(page.locator('#host')).to_contain_text('轮询')
+            expect(page.locator('#unlock')).to_be_hidden()
+            assert not sockets, 'polling clients must not attempt a WebSocket connection'
         else:
-            raise AssertionError('PTY did not deliver input')
-        page.evaluate("window.dispatchEvent(new Event('blur'))")
-        expect(page.locator('#raw')).to_be_hidden()
-        page.wait_for_timeout(450)
+            page.click('#unlock')
+            page.locator('#raw .xterm').wait_for()
+            page.wait_for_timeout(800)
+            page.keyboard.type('echoXY', delay=100)
+            page.keyboard.press('Enter')
+            for _ in range(30):
+                if 'DEMO_REPLY echoXY' in herdr('pane', 'read', pane['pane_id']).decode():
+                    break
+                time.sleep(.2)
+            else:
+                raise AssertionError('PTY did not deliver input')
+            page.evaluate("window.dispatchEvent(new Event('blur'))")
+            expect(page.locator('#raw')).to_be_hidden()
+            page.wait_for_timeout(450)
         page.set_viewport_size({'width': 320, 'height': 700})
         page.click('#back')
         page.click('.managePane')
@@ -221,8 +235,9 @@ def verify(engine):
         os.write(master, b'revoke 2\n')
         page.click('#refresh')
         expect(page.locator('#pair')).to_be_visible()
-        print(engine, 'PASS: pair, reject read-only writes, create, reply, PTY, close, resume request, revoke')
+        print(engine, 'PASS: pair, reject read-only writes, create, reply, close, resume request, revoke,',
+              'polling without WebSocket' if core else 'PTY')
 
 
 if __name__ == '__main__':
-    verify(sys.argv[1] if len(sys.argv) > 1 else 'chromium')
+    verify(sys.argv[1] if len(sys.argv) > 1 else 'chromium', '--core' in sys.argv)
