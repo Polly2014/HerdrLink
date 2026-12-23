@@ -224,13 +224,13 @@ export function controls(refresh, onChange) {
       }
       return;
     }
-    $('#host').textContent = `${host.name} · ${roles[host.role]} #${host.id}`;
+    $('#host').textContent = `${host.name} · ${roles[host.role]} #${host.id}${host.watch === false ? ' · 轮询' : ''}`;
     $('#leave').textContent = host.remembered ? '忘记设备' : '解绑';
     $('#alertLifetime').textContent = host.remembered
       ? '已记住此设备。主机以相同配置重启后恢复提醒，忘记设备后停止。'
       : '仅本次配对有效。消息由浏览器推送服务转发，退出配对后停止。';
     $('#leave').hidden = false;
-    if (!watcher && Date.now() > retryAfter) {
+    if (host.watch !== false && !watcher && Date.now() > retryAfter) {
       watcher = connect({ type: 'watch' }, () => {
         if (!document.hidden) onChange();
       }, () => { watcher = null; retryAfter = Date.now() + 5000; });

@@ -1,5 +1,8 @@
 import { cli, inbox } from './herdr.js';
+import { transportSupport } from './control/transport.js';
 
+const support = transportSupport(true);
+console.log(`刷新：${support.ws ? 'WebSocket + HTTP 轮询' : 'HTTP 轮询'} · 终端接管：${support.issue ?? '依赖就绪'}`);
 try {
   const [version, integrations, data] = await Promise.all([
     cli(['--version']), cli(['integration', 'status']), inbox()

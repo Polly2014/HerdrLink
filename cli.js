@@ -12,7 +12,12 @@ if (Number(process.versions.node.split('.')[0]) < 20) {
 } else if (command === '--version') {
   console.log(createRequire(import.meta.url)('./package.json').version);
 } else if (command === '--help') {
-  console.log('herdrlink        本机只读\nherdrlink doctor 检查集成\nherdrlink serve SESSION [--control] [--terminal] [--push] [--tunnel [NAME]] [--remember]\n--remember 仅可用于 --tunnel NAME，允许手机自行选择记住 30 天，不保存终端权限。\n--push 需要 HERDRLINK_PUSH_CONTACT=mailto:联系邮箱。仅从可信项目目录启动。终端控制等同于以本机用户执行命令。');
+  console.log(`herdrlink        本机只读
+herdrlink doctor 检查集成及可选依赖
+herdrlink serve SESSION [--control] [--terminal] [--push] [--tunnel [NAME]] [--remember]
+--terminal 需要 --control、ws 和 @lydell/node-pty。无 ws 时普通会话使用 HTTP 轮询。
+--remember 仅可用于 --tunnel NAME，允许手机自行选择记住 30 天，不保存终端权限。
+--push 需要 HERDRLINK_PUSH_CONTACT=mailto:联系邮箱。仅从可信项目目录启动。终端控制等同于以本机用户执行命令。`);
 } else if (command === 'serve') {
   const [name, ...options] = process.argv.slice(3);
   const index = options.indexOf('--tunnel');

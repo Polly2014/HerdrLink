@@ -1,9 +1,33 @@
-import { WebSocketServer, WebSocket } from 'ws';
+import { createRequire } from 'node:module';
 import { hostEnv } from '../herdr.js';
 import { resolvePane } from './actions.js';
 import { subscribe } from './events.js';
 
-export function transport(server, allowed, access, scope, locks) {
+const require = createRequire(import.meta.url);
+
+export function transportSupport(terminal) {
+  const expected = require('../package.json').optionalDependencies.ws;
+  let version;
+  try {
+    version = require('ws/package.json').version;
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND' && error.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw error;
+  }
+  // npm may omit ws while Node can still resolve a different system-wide copy.
+  if (version !== expected) return { issue: `未安装匹配的 ws@${expected}` };
+  const ws = require('ws');
+  if (!terminal) return { ws };
+  try {
+    return { ws, pty: require('@lydell/node-pty') };
+  } catch (error) {
+    if (!['MODULE_NOT_FOUND', 'ERR_DLOPEN_FAILED'].includes(error.code) &&
+        error.cause?.code !== 'MODULE_NOT_FOUND' && !error.message.startsWith('Failed to load native module:')) throw error;
+    return { ws, issue: `无法加载 @lydell/node-pty 或其 ${process.platform}-${process.arch} 原生组件` };
+  }
+}
+
+export function transport(server, allowed, access, scope, locks, support) {
+  const { ws: { WebSocketServer, WebSocket }, pty } = support;
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536, perMessageDeflate: false });
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/live' || !req.headers.origin || !allowed(req)) return socket.destroy();
@@ -69,8 +93,7 @@ export function transport(server, allowed, access, scope, locks) {
             ws.watch = true;
             return;
           }
-          if (msg.type !== 'unlock' || device.role !== 'terminal' || !msg.key || msg.confirm !== msg.key) return terminate();
-          const { default: pty } = await import('@lydell/node-pty');
+          if (!pty || msg.type !== 'unlock' || device.role !== 'terminal' || !msg.key || msg.confirm !== msg.key) return terminate();
           const pane = await resolvePane(scope, msg.key);
           if (locks.has(msg.key) || ws.readyState !== WebSocket.OPEN || !access.lookup(ws.token)) return terminate();
           locks.add(msg.key);

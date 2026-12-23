@@ -1,7 +1,7 @@
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '1.0.0-rc.7'
-    $digest = '8433ab466d6fd8812065c52f5503435580240cb7a88add2db13197ca8974ade7'
+    $version = '1.0.0-rc.8'
+    $digest = 'a95eb65e8e3c7ee4a581c4ff82c51a1566489310ba484fa5ad51db5d14d44e1f'
     $url = "https://github.com/Polly2014/HerdrLink/releases/download/v$version/herdrlink-$version.tgz"
     $windowsHost = $env:OS -eq 'Windows_NT'
     $npm = if ($windowsHost) { 'npm.cmd' } else { 'npm' }
